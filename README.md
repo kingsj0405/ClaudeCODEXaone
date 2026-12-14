@@ -1,52 +1,190 @@
 # ClaudeCODEXaone (클코덱사원)
 
-> **2026-11-13 갱신:** FriendliAI Serverless 경로(2026-08-28 종료)를 걷어 내고, LG AI Research의
-> 공개 EXAONE API Platform에서 제공하는 **K-EXAONE 2.5**(`k-exaone_v2.5`)로 바꿨습니다.
-> 이미 설치했다면 플러그인을 업데이트하고 [키 발급과 provider 설정](#4-exaone-api-키-발급--opencode-provider-설정)을 새로 합치세요.
+Claude Code에서 K-EXAONE 2.5에 질문하고, 같은 설계안을 Codex와 K-EXAONE이 어떻게 평가하는지 비교할 수 있습니다. 영어 초안을 한국어 보고서로 정리하는 스킬도 제공합니다.
 
-Claude Code 안에서 **Claude · Codex · K-EXAONE** 세 모델을 함께 쓰기 위한 플러그인 묶음.
+| 하고 싶은 작업 | Claude Code에서 입력할 예시 | 필요한 플러그인 |
+| --- | --- | --- |
+| 한국어 표현을 검토하고 싶을 때 | `/k-exaone 결제 전에도 주문을 취소할 수 있는데, 버튼 이름으로 ‘환불 요청’이 적절할까?` | `exaone-friendli` |
+| 여러 모델의 의견을 비교하고 싶을 때 | `/council 주문 취소와 환불을 별도 상태로 관리해야 할까?` | `workflow`와 참여 모델별 플러그인 |
+| 영어 초안을 한국어 보고서로 바꾸고 싶을 때 | 이 영어 회의록을 한국어 보고서로 정리해 줘. | `workflow` |
 
-- `/k-exaone` — K-EXAONE 2.5(LG AI Research, EXAONE API Platform)에게 물어본다
-- `/council` — 여러 모델을 라운드 단위로 돌리고 Claude가 사회를 본다
-- `korean-report` 스킬 — 영어 초안을 **좋은 한국어 리포트**로 다시 쓴다
+`/council`을 실행하면 기본적으로 Codex와 K-EXAONE이 각자 답변하고 Claude가 두 의견을 종합합니다. Codex를 설치하지 않았다면 [참여 모델을 직접 지정](#참여-모델-선택)할 수 있습니다.
 
-> 개인이 만든 비공식 프로젝트입니다. Anthropic · OpenAI · LG AI Research 어디와도
-> 제휴 관계가 없고, 각 상표는 해당 소유자의 것입니다.
+[설치](#설치) · [사용법](#사용법) · [문제 해결](#문제-해결) · [English summary](#english-summary)
 
----
+## 설치
 
-## 왜 모델을 섞나
+### 플러그인 설치
 
-Claude Code는 혼자서도 잘 하지만, 두 가지 상황에서 다른 모델을 붙이면 결과가 눈에 띄게 달라진다.
+터미널에서 Claude Code에 마켓플레이스를 등록하고 필요한 플러그인을 설치하세요. 한국어 보고서만 작성한다면 아래 명령 중 첫 번째와 세 번째만 실행하면 됩니다. API 키를 발급받을 필요도 없습니다.
 
-**첫째, 한국어.** 한국어 문서·주석·네이밍을 다룰 때, 그리고 한국 맥락의 도메인 추론이 필요할 때
-한국어를 주 언어로 학습한 모델의 감각이 더 낫다. `/k-exaone`은 그 자리를 위한 것이다.
+```bash
+claude plugin marketplace add https://github.com/kingsj0405/ClaudeCODEXaone.git
+claude plugin install exaone-friendli
+claude plugin install workflow
+```
 
-**둘째, 독립적인 두 번째 의견.** 같은 모델에게 "다시 검토해줘"라고 하면 대개 자기 답을 방어한다.
-설계를 검토하거나 초안을 다듬을 때는 서로 다른 계열의 모델에게 **동시에, 서로 모르게** 물어보고
-그 차이를 보는 편이 훨씬 유용하다. `/council`이 그 절차를 자동화한다.
+`claude plugin` 명령을 사용할 수 없다면 [수동 설치 방법](#수동-설치)을 참고하세요.
 
----
+### K-EXAONE 연결
 
-## K-EXAONE 2.5 — 이 플러그인이 부르는 모델
+`/k-exaone`과 `/council`은 [opencode](https://opencode.ai) CLI를 통해 LG AI Research의 EXAONE API Platform에 요청을 보냅니다. 먼저 터미널에서 opencode를 설치하세요.
 
-[K-EXAONE](https://github.com/LG-AI-EXAONE/K-EXAONE)은 LG AI Research가 만든 대규모
-언어 모델 계열이다. 이 플러그인은 LG AI Research가 직접 운영하는 **EXAONE API Platform**의
-K-EXAONE 2.5를 OpenAI 호환 API로 부른다.
+```bash
+npm install -g opencode-ai
+```
 
-| | |
-|---|---|
+[EXAONE API Platform](https://docs.exaone.ai)에 로그인해 API 키를 발급받으세요. `~/.zshrc` 등 셸 설정 파일에 아래 줄을 추가하고 따옴표 안의 내용을 발급받은 키로 바꾸세요.
+
+```bash
+export EXAONE_API_KEY="발급받은 API 키"
+```
+
+다음으로 opencode의 전역 설정 파일인 `~/.config/opencode/opencode.json`에 모델을 등록하세요. 프로젝트에만 `opencode.jsonc`를 추가하면 플러그인이 모델을 찾지 못할 수 있습니다.
+
+- **처음 설정한다면** 아래 JSON을 전역 설정 파일에 저장하세요. [설정 예시 파일](./opencode.json.template)에는 기본 모델과 도구별 실행 권한도 포함되어 있습니다.
+- **기존 설정이 있다면** `provider` 안에 아래의 `exaone` 항목만 추가하세요. opencode가 환경 변수에서 키를 읽으므로 설정 파일에는 `{env:EXAONE_API_KEY}`를 그대로 두세요.
+
+```json
+{
+  "provider": {
+    "exaone": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "EXAONE API Platform",
+      "options": {
+        "baseURL": "https://api.exaone.ai/v1",
+        "apiKey": "{env:EXAONE_API_KEY}"
+      },
+      "models": {
+        "k-exaone_v2.5": {
+          "name": "K-EXAONE 2.5",
+          "tool_call": true,
+          "reasoning": true,
+          "options": {
+            "reasoning_effort": "medium"
+          },
+          "limit": {
+            "context": 524288,
+            "output": 32768
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+새 터미널에서 Claude Code를 다시 시작한 뒤 아래 명령을 입력하세요. K-EXAONE이 응답하면 연결이 완료된 것입니다.
+
+```text
+/k-exaone 자기소개를 두 문장으로 해 줘.
+```
+
+> [!NOTE]
+> FriendliAI Serverless는 2026년 8월 28일에 서비스를 종료했습니다. 이전 버전을 사용 중이라면 플러그인을 업데이트한 뒤 위 절차에 따라 새 API 키와 모델을 등록하세요. 기존 `friendli` 설정은 삭제해도 됩니다. 기존 설치 경로를 계속 사용할 수 있도록 플러그인 이름은 `exaone-friendli`로 두었습니다.
+
+### Codex 연결 (선택)
+
+`/council`에 Codex를 참여시키려면 OpenAI의 [Codex 플러그인](https://github.com/openai/codex-plugin-cc)을 별도로 설치하고 [Codex CLI](https://github.com/openai/codex)에 로그인하세요.
+
+```bash
+claude plugin marketplace add openai/codex-plugin-cc
+claude plugin install codex
+```
+
+`/council`은 이 플러그인이 제공하는 `codex:codex-rescue` 서브에이전트를 호출합니다. 플러그인이 없거나 로그인하지 않았다면 Claude가 한 번 안내한 뒤 나머지 모델로 진행합니다.
+
+### 수동 설치
+
+아래 스크립트는 에이전트, 명령어, 스크립트, 스킬을 `~/.claude/` 아래에 복사합니다. K-EXAONE을 사용하려면 [연결 설정](#k-exaone-연결)도 마쳐야 합니다.
+
+```bash
+git clone https://github.com/kingsj0405/ClaudeCODEXaone.git
+cd ClaudeCODEXaone
+bash install.sh
+```
+
+## 사용법
+
+### K-EXAONE에 질문하기
+
+한국어 용어를 선택하거나 설계 문서에서 놓친 예외를 찾을 때 `/k-exaone`으로 의견을 구할 수 있습니다. 파일을 함께 보내려면 `--file` 뒤에 경로를 지정하세요.
+
+```text
+/k-exaone 결제 전 주문과 결제 후 주문에 모두 쓸 수 있는 취소 버튼 문구를 제안해 줘.
+/k-exaone --file docs/design.md 이 설계에서 주문 취소가 실패할 수 있는 상황을 찾아 줘.
+```
+
+Claude는 K-EXAONE의 답변을 그대로 전달합니다. 호출에 실패하면 Claude가 대신 답변하지 않고 오류 메시지를 표시합니다.
+
+### 여러 모델의 의견 비교하기
+
+`/council`을 실행하면 참여 모델들이 서로의 답변을 보지 않고 동시에 같은 주제를 검토합니다. Claude는 의견이 일치하는 부분과 엇갈리는 부분을 정리하고, 지금 반영할 제안과 추가 검토가 필요한 항목을 구분합니다.
+
+| 목적 | 명령어 예시 |
+| --- | --- |
+| 대안 탐색 (기본 모드인 `discuss`) | `/council 이 캐시를 어떤 기준으로 분할하면 좋을까?` |
+| 초안의 문제점과 수정안 검토 | `/council --mode critique docs/design/draft.md` |
+| 구현 계획의 실현 가능성, 필요 자원, 위험 요소와 누락 사항 검토 | `/council --mode plan --rounds 2 docs/plans/migration.md` |
+
+`critique`와 `plan` 모드에서는 검토할 파일의 경로가 필요합니다. 기본적으로 한 라운드가 끝나면 Claude가 계속할지 묻습니다. 이때 검토 방향을 바꾸거나 종료할 수 있습니다. 라운드 수는 `--rounds`로 지정하고, 중간 확인을 생략하려면 `--no-stop`을 추가하세요.
+
+#### 참여 모델 선택
+
+`--roster` 뒤에 참여할 모델을 쉼표로 구분해 지정하세요. 예를 들어 Codex 없이 K-EXAONE과 별도의 Claude에게 의견을 구하려면 다음과 같이 입력합니다.
+
+```text
+/council --roster kexaone,claude-self 주문 취소와 환불을 별도 상태로 관리해야 할까?
+```
+
+| 이름 | 역할 | 필요한 설정 |
+| --- | --- | --- |
+| `codex` | 논리와 기술적 정확성을 검토합니다. | [Codex 연결](#codex-연결-선택) |
+| `kexaone` | 한국어 표현과 국내 실무 맥락을 검토합니다. | [K-EXAONE 연결](#k-exaone-연결) |
+| `claude-self` | 현재 대화 내용을 모르는 Claude가 문서에서 생략한 전제를 찾습니다. | 추가 설정이 필요 없습니다. |
+
+`claude-self`는 진행자와 같은 Claude 모델을 사용합니다. 따라서 이 항목만 선택하면 같은 모델이 새 대화에서 검토한 의견을 받게 됩니다.
+
+#### 검토 이어가기
+
+Claude는 `output/council-{YYMMDD-HHMM}-{slug}/`에 라운드별 답변과 종합 의견을 `round-N.md`로 저장합니다. 검토를 마치면 같은 폴더에 `final.md`를 작성합니다. 다음 대화에는 이 파일만 첨부하면 됩니다.
+
+검토 도중에 `/clear`를 실행했다면 `/council`만 입력하세요. Claude가 `.claude/council-state.json`에서 진행 중인 검토를 찾아 이어갈지 묻습니다.
+
+### 영어 초안을 한국어 보고서로 정리하기
+
+영어 초안을 첨부하고 “이 영어 회의록을 한국어 보고서로 정리해 줘”라고 요청하면 Claude가 `korean-report` 스킬을 사용합니다.
+
+이 스킬은 원문에서 주장과 근거, 한계, 아직 확인하지 못한 사항을 구분한 뒤 결론을 먼저 제시합니다. 수치에는 측정 조건을 명시하고, 약어는 처음 나올 때 풀어 씁니다. 분야에서 통용되는 영어 용어는 유지하고 인용문에는 한국어 번역을 덧붙입니다.
+
+[영어 초안과 한국어 보고서 비교](./plugins/workflow/skills/korean-report/references/example-before-after.md)에서 문단 순서와 표현이 어떻게 달라지는지 확인할 수 있습니다.
+
+#### HTML 보고서 공유하기
+
+“HTML 파일로 만들어 줘”라고 덧붙이면 Claude가 [템플릿](./plugins/workflow/skills/korean-report/assets/report-template.html)에 본문을 채웁니다. 완성된 보고서는 외부 리소스를 불러오지 않으므로 HTML 파일 하나만 공유하면 됩니다. 밝은 모드와 어두운 모드를 모두 지원합니다.
+
+[예시 보고서](./plugins/workflow/skills/korean-report/examples/example-report.html)를 브라우저에서 바로 보려면 [raw.githack.com](https://raw.githack.com/kingsj0405/ClaudeCODEXaone/main/plugins/workflow/skills/korean-report/examples/example-report.html)이나 [htmlpreview.github.io](https://htmlpreview.github.io/?https://github.com/kingsj0405/ClaudeCODEXaone/blob/main/plugins/workflow/skills/korean-report/examples/example-report.html)를 이용하세요. 두 서비스 모두 공개 저장소에서 파일을 가져옵니다. 서비스에 접속할 수 없거나 비공개 저장소를 사용한다면 파일을 내려받아 브라우저에서 여세요. macOS에서는 다음 명령으로 예시를 열 수 있습니다.
+
+```bash
+git clone https://github.com/kingsj0405/ClaudeCODEXaone.git
+open ClaudeCODEXaone/plugins/workflow/skills/korean-report/examples/example-report.html
+```
+
+## K-EXAONE API 설정과 호출 한도
+
+이 플러그인은 LG AI Research의 [K-EXAONE](https://github.com/LG-AI-EXAONE/K-EXAONE) 2.5를 OpenAI 호환 API로 호출합니다.
+
+| 항목 | 값 |
+| --- | --- |
 | 모델 ID | `k-exaone_v2.5` |
-| 엔드포인트 | `https://api.exaone.ai/v1` (OpenAI 호환 `chat/completions`) |
-| 컨텍스트 | 524,288 토큰. `max_tokens`에는 추론 토큰도 포함된다 |
-| 추론 | 기본으로 켜져 있다. 추론은 `reasoning_content`로 따로 오고, 강도는 `reasoning_effort`(`low`·`medium`·`high`·`max`)로 정한다 |
-| 한도 | 2026-11 확인 기준 초당 1회, 분당 60회. 일일 한도는 [사용 동의](#4-exaone-api-키-발급--opencode-provider-설정)를 켜면 늘어난다 |
-| 문서 | [docs.exaone.ai](https://docs.exaone.ai) — 키 발급과 최신 한도는 여기서 확인한다 |
+| 요청 주소 | `https://api.exaone.ai/v1/chat/completions` |
+| 컨텍스트 길이 | 524,288토큰 |
+| 출력 한도 | 설정 예시에서는 32,768토큰입니다. `max_tokens`에는 추론 토큰도 포함됩니다. |
+| 추론 강도 | `reasoning_effort`에 `low`, `medium`, `high`, `max` 중 하나를 지정합니다. 설정 예시에서는 `medium`을 사용합니다. |
 
-> `chat_template_kwargs.enable_thinking: false`로 추론을 끄면 영어 추론문이 답(`content`)에
-> 섞여 나온다(2026-11 실측). 추론을 줄이고 싶으면 `reasoning_effort: "low"`를 쓴다.
+기본적으로 모델은 추론 과정을 `reasoning_content`에, 답변을 `content`에 구분해 반환합니다. 2026년 11월 테스트에서는 `chat_template_kwargs.enable_thinking`을 `false`로 설정했을 때 영어 추론 과정이 답변에 섞여 나왔습니다. 추론을 줄이려면 `reasoning_effort`를 `low`로 설정하세요.
 
-플러그인을 깔기 전에 API가 살아 있는지 먼저 확인하고 싶다면:
+API 키를 설정한 뒤 아래 명령을 실행하면 플러그인을 설치하기 전에도 API 응답을 확인할 수 있습니다.
 
 ```bash
 curl https://api.exaone.ai/v1/chat/completions \
@@ -59,196 +197,33 @@ curl https://api.exaone.ai/v1/chat/completions \
   }'
 ```
 
----
+### 일일 호출 한도 늘리기
 
-## 설치
+EXAONE API Platform에서 **마이 프로필 > 동의 및 알림 관리**로 이동한 뒤 ‘(선택) 동의: AI 모델 학습 및 서비스 개선을 위한 이용 기록 분석’에 동의하면 일일 호출 한도가 늘어납니다. 동의하면 LG AI Research가 호출 기록을 모델 학습과 서비스 개선에 사용할 수 있습니다.
 
-### 1. 사전 요구사항
+**동의하지 않아도 API를 사용할 수 있습니다.** 2026년 11월 기준으로 초당 1회, 분당 60회 한도는 동의 여부와 관계없이 동일합니다. 최신 한도는 [공식 문서](https://docs.exaone.ai/ko/docs/rate-limits)에서 확인하세요.
 
-이 저장소의 플러그인은 [opencode](https://opencode.ai) CLI를 통해 K-EXAONE을 호출한다.
+## 문제 해결
 
-```bash
-npm install -g opencode-ai
-```
+| 증상 | 확인할 사항 |
+| --- | --- |
+| `Unknown command` | `/k-exaone`에는 `exaone-friendli`가, `/council`에는 `workflow`가 필요합니다. [설치 명령](#플러그인-설치)을 확인하세요. |
+| `opencode CLI not found` | 터미널에서 `npm install -g opencode-ai`를 실행하세요. |
+| `Model not found` | 전역 설정 파일에 [모델을 등록](#k-exaone-연결)했는지 확인하세요. |
+| `401 Unauthorized` | Claude Code를 시작한 셸에서 `test -n "$EXAONE_API_KEY" && echo OK`를 실행하세요. 아무것도 출력되지 않으면 키를 설정하고 Claude Code를 다시 시작하세요. 키가 만료됐다면 새로 발급받으세요. |
+| `429`와 `x-second-rate-limit-remaining: 0` | 초당 호출 한도를 소진했습니다. 분당 한도도 확인한 뒤 잠시 기다렸다가 다시 시도하세요. |
+| `429`와 `x-day-rate-limit-remaining: 0` | 일일 한도를 소진했습니다. 한도가 초기화될 때까지 기다리거나 [이용 기록 분석 동의 조건](#일일-호출-한도-늘리기)을 확인하세요. |
+| `ProviderModelNotFoundError` | Claude Code의 환경 변수가 모델 설정을 덮어쓸 수 있습니다. 모델을 `--model`로 지정하는 플러그인 스크립트를 통해 다시 실행하세요. |
+| 사내 프록시에서 TLS 오류 발생 | `NODE_EXTRA_CA_CERTS`에 사내 프록시의 루트 인증서 파일 경로를 지정하세요. `OPENCODE_INSECURE_TLS=1`은 인증서 검증을 해제하므로 권장하지 않습니다. |
+| `/council`에서 Codex가 빠짐 | [Codex 플러그인 설치와 CLI 로그인](#codex-연결-선택)을 확인하거나 나머지 모델로 진행하세요. |
 
-### 2. 마켓플레이스 등록 + 설치
-
-```bash
-claude plugin marketplace add https://github.com/kingsj0405/ClaudeCODEXaone.git
-claude plugin install exaone-friendli
-claude plugin install workflow
-```
-
-### 3. Codex 플러그인 (선택)
-
-`/council`의 기본 roster에는 Codex가 들어 있다. Codex를 부르려면 OpenAI가 공식 배포하는
-[**openai/codex-plugin-cc**](https://github.com/openai/codex-plugin-cc)를 따로 설치해야
-한다. 이 저장소에는 포함되어 있지 않다.
-
-```bash
-claude plugin marketplace add openai/codex-plugin-cc
-claude plugin install codex
-```
-
-설치하면 `codex:codex-rescue` 서브에이전트가 생기고, `/council`이 이걸 통해 Codex를 부른다.
-[Codex CLI](https://github.com/openai/codex) 로그인이 되어 있어야 실제로 응답한다.
-
-**Codex가 없어도 나머지는 그대로 동작한다** — `/council`이 roster에서 알아서 빼고 한 번
-경고한 뒤 진행한다. Codex 없이 쓰려면 `--roster kexaone,claude-self`처럼 명시해도 된다.
-
-### 4. EXAONE API 키 발급 + opencode provider 설정
-
-[EXAONE API Platform](https://docs.exaone.ai)에 로그인해 API 키를 발급받고, 셸 설정 파일
-(`~/.zshrc` 등)에 export해 둔다. 키가 없으면 `/k-exaone`이 이 안내를 그대로 보여 준다.
-
-```bash
-export EXAONE_API_KEY=...
-```
-
-> [!IMPORTANT]
-> **하루 호출 한도를 늘리려면 사용 동의를 켠다.**
-> 마이 프로필 > 동의 및 알림 관리 >
-> "(선택) 동의: AI 모델 학습 및 서비스 개선을 위한 이용 기록 분석"에 동의하면
-> 일일 호출 한도가 커진다([Rate Limits](https://docs.exaone.ai/ko/docs/rate-limits)).
-> 이 동의는 호출 기록을 모델 학습에 쓰도록 허락하는 것이며, 동의하지 않아도 API는 쓸 수 있다.
-> 초당 1회, 분당 60회 한도는 동의와 관계없이 같다.
-
-opencode는 **글로벌 설정**(`~/.config/opencode/opencode.json`)만 참조한다. 프로젝트 로컬
-`opencode.jsonc`만 두면 동작하지 않는다.
-
-이 저장소의 [`opencode.json.template`](./opencode.json.template)을 복사하고, 셸에
-`EXAONE_API_KEY`를 export해 둔다. 설정은 `{env:EXAONE_API_KEY}`로 키를 읽으므로 파일에
-키를 적지 않아도 된다. 이미 쓰던 설정이 있다면 `provider` 블록만 합치면 된다:
-
-```jsonc
-"exaone": {
-  "npm": "@ai-sdk/openai-compatible",
-  "name": "EXAONE API Platform",
-  "options": {
-    "baseURL": "https://api.exaone.ai/v1",
-    "apiKey": "{env:EXAONE_API_KEY}"
-  },
-  "models": {
-    "k-exaone_v2.5": {
-      "name": "K-EXAONE 2.5",
-      "tool_call": true,
-      "reasoning": true,
-      "options": { "reasoning_effort": "medium" },
-      "limit": { "context": 524288, "output": 32768 }
-    }
-  }
-}
-```
-
-> 예전 `friendli` provider 블록은 지워도 된다. 플러그인 이름 `exaone-friendli`는 설치 경로가
-> 바뀌지 않도록 그대로 두었다.
-
-### 플러그인 설치가 막힐 때
-
-`claude plugin` 명령을 쓸 수 없는 환경이면 수동 설치를 쓴다. `~/.claude/` 아래에 agents,
-commands, scripts, skills를 복사한다.
-
-```bash
-git clone https://github.com/kingsj0405/ClaudeCODEXaone.git
-cd ClaudeCODEXaone
-bash install.sh
-```
-
----
-
-## 쓰는 법
-
-### `/k-exaone` — 두 번째 의견
-
-```
-/k-exaone 이 함수의 네이밍이 한국어 도메인 용어랑 안 맞는 것 같은데 대안 좀 줘
-/k-exaone --file docs/design.md 이 설계에서 빠진 예외 상황을 짚어줘
-```
-
-Claude가 직접 답하지 않고 K-EXAONE의 출력을 그대로 가져온다. **실패하면 Claude가 대신
-답하지 않고 오류를 그대로 보여준다** — 다른 모델의 의견을 구했는데 조용히 같은 모델의 답이
-돌아오면 의견을 구한 의미가 없기 때문이다.
-
-### `/council` — 여러 모델을 라운드로 돌리기
-
-```
-/council 이 캐시를 어떤 기준으로 샤딩해야 할까
-/council --mode critique docs/design/draft.md
-/council --mode plan --rounds 2 docs/plans/migration.md
-/council --roster codex,kexaone,claude-self --no-stop discuss API 버저닝 전략
-```
-
-한 라운드마다 roster의 모델을 **병렬로** 호출하고, Claude가 사회자로서 공통점 · 충돌점 ·
-채택 권장 · 보류 항목으로 종합한다. 라운드 사이마다 사용자가 방향을 틀 수 있고, 결과는
-`output/council-{시각}-{슬러그}/round-N.md`에 쌓인다. 끝나면 `final.md` 한 장이 떨어지므로
-후속 세션에서는 그것만 첨부하면 된다.
-
-roster 키는 세 가지다.
-
-| 키 | 누구 | 필요한 것 |
-|---|---|---|
-| `codex` | Codex | [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) 별도 설치 ([설치 3단계](#3-codex-플러그인-선택)) |
-| `kexaone` | K-EXAONE 2.5 | 이 저장소의 `exaone-friendli` 플러그인 + `EXAONE_API_KEY` |
-| `claude-self` | Claude (빈 컨텍스트) | 없음 |
-
-`claude-self`는 이 대화를 못 본 Claude 서브에이전트라 사회자가 이미 받아들인 전제를 되묻는
-역할을 한다 — 유용하지만 독립된 *모델*은 아니므로 종합할 때 그렇게 표시된다.
-
-`.claude/council-state.json`에 상태가 남아서 `/clear` 이후에도 이어갈 수 있다.
-
-### `korean-report` 스킬 — 영어 초안을 한국어 리포트로
-
-"이 영어 노트를 한국어 리포트로 정리해줘"처럼 요청하면 자동으로 불린다.
-
-번역이 아니라 **다시 쓰기**다. 영어 초안은 배경부터 시작해 결론이 맨 끝에 붙는데, 한국어
-리포트는 결론이 앞에 와야 읽힌다. 스킬은 원문에서 주장·근거·한계·미확정을 먼저 뽑아내고,
-한국어 리포트 구조로 재배치한 뒤, 아홉 가지 문체 기준으로 문장을 다시 쓴다.
-
-기준을 요약하면 — 결론을 앞에 두고, 영어 낱말을 문장에 그대로 박지 않되 분야 표준어는
-남기고, 약칭은 첫 등장에 풀고, 판정을 한 단어 딱지로 하지 않고, **모든 숫자에 측정 조건을
-붙이고**, 영어 어순 직역투를 피하고, 인용문에는 번역을 병기하고, 강조를 아끼고, 논증을
-불릿으로 자르지 않는다.
-
-실제로 어느 정도까지 손대는지는
-[예시 파일](./plugins/workflow/skills/korean-report/references/example-before-after.md)에
-영어 초안 한 편과 그 결과물이 나란히 들어 있다.
-
-#### HTML 리포트
-
-HTML로 달라고 하면 [단일 파일 템플릿](./plugins/workflow/skills/korean-report/assets/report-template.html)에
-본문을 채워 준다 — 외부 자원을 전혀 안 불러오고 밝은 화면과 어두운 화면을 모두 지원해서
-파일 하나를 그대로 첨부해 보낼 수 있다.
-
-실제로 채워진 결과물이
-[`examples/example-report.html`](./plugins/workflow/skills/korean-report/examples/example-report.html)에
-들어 있다. GitHub·GitLab은 저장소 안의 `.html`을 렌더링하지 않고 소스로만 보여주므로,
-브라우저에서 바로 보려면 아래 미리보기 링크를 쓴다.
-
-- **[▶ 예시 리포트 미리보기 (raw.githack.com)](https://raw.githack.com/kingsj0405/ClaudeCODEXaone/main/plugins/workflow/skills/korean-report/examples/example-report.html)**
-- [같은 파일 · htmlpreview.github.io 경유](https://htmlpreview.github.io/?https://github.com/kingsj0405/ClaudeCODEXaone/blob/main/plugins/workflow/skills/korean-report/examples/example-report.html)
-
-두 링크 모두 제3자 서비스가 이 저장소의 원본 파일을 대신 서빙하는 방식이라 별도 설정이
-필요 없다. 다만 서비스가 죽으면 링크도 죽으므로, 확실한 방법은 파일을 받아서 브라우저로
-직접 여는 것이다:
-
-```bash
-git clone https://github.com/kingsj0405/ClaudeCODEXaone.git
-open ClaudeCODEXaone/plugins/workflow/skills/korean-report/examples/example-report.html
-```
-
-> 사내 GitLab 등 외부에서 접근할 수 없는 저장소에 두면 위 미리보기 서비스는 파일을 못
-> 읽는다. 그런 곳에서는 clone 후 로컬에서 열거나, GitHub Pages / GitLab Pages를 켜서
-> 직접 서빙해야 한다.
-
----
-
-## 구조
+## 저장소 구조
 
 ```
 ClaudeCODEXaone/
 ├── .claude-plugin/marketplace.json
-├── opencode.json.template          # EXAONE API provider 설정 견본
-├── install.sh                      # 플러그인 시스템을 못 쓸 때
+├── opencode.json.template          # EXAONE API 설정 예시
+├── install.sh                      # 수동 설치 스크립트
 └── plugins/
     ├── exaone-friendli/            # /k-exaone
     │   ├── agents/k-exaone.md
@@ -256,51 +231,24 @@ ClaudeCODEXaone/
     │   └── scripts/opencode_run.sh
     └── workflow/
         ├── commands/council.md     # /council
-        └── skills/korean-report/   # SKILL.md + 예시 + HTML 템플릿
+        └── skills/korean-report/   # 스킬 지침, 예시, HTML 템플릿
 ```
-
-## 트러블슈팅
-
-| 증상 | 원인 | 해결 |
-|------|------|------|
-| `Unknown command` | 플러그인 미설치 | `claude plugin install exaone-friendli workflow` |
-| `opencode CLI not found` | opencode 미설치 | `npm install -g opencode-ai` |
-| `Model not found` | 글로벌 opencode 설정에 provider 미등록 | `~/.config/opencode/opencode.json` 확인 (프로젝트 로컬 파일은 안 읽힘) |
-| 401 Unauthorized | `EXAONE_API_KEY`가 비었거나 만료됨 | opencode를 띄운 셸에서 `echo $EXAONE_API_KEY` 확인, 키 재발급 |
-| 429, `x-second-rate-limit-remaining: 0` | 초당 1회 또는 분당 60회 초과 | 잠시 뒤 다시 실행. `/council` 동시 호출에서 흔하다 |
-| 429, `x-day-rate-limit-remaining: 0` | 일일 한도 소진 | 마이 프로필에서 이용 기록 분석 동의를 켜면 일일 한도가 늘어난다(선택) |
-| `ProviderModelNotFoundError` | Claude Code 환경변수가 opencode 모델을 덮어씀 | 래퍼가 `--model`을 강제 주입하므로 재실행 |
-| 사내 프록시 뒤에서 TLS 오류 | TLS 검사 프록시가 자체 루트 CA를 주입 | `NODE_EXTRA_CA_CERTS`에 프록시 루트 CA를 지정. 최후 수단으로 `OPENCODE_INSECURE_TLS=1` (인증서 검증이 꺼지므로 권장하지 않음) |
-| `/council`에서 Codex가 빠짐 | codex 플러그인 미설치 | `claude plugin install codex` 또는 그대로 진행 |
 
 ## 라이선스
 
-Apache-2.0. 이 저장소가 호출하는 모델과 서비스에는 각자의 약관과 라이선스가 적용된다 —
-[K-EXAONE](https://github.com/LG-AI-EXAONE/K-EXAONE),
-[EXAONE API Platform](https://docs.exaone.ai), [opencode](https://opencode.ai),
-[codex-plugin-cc](https://github.com/openai/codex-plugin-cc) (Apache-2.0).
+ClaudeCODEXaone은 [Apache License 2.0](./LICENSE)으로 배포하는 개인 프로젝트입니다. Anthropic, OpenAI, LG AI Research와 제휴 관계가 없으며 각 상표의 권리는 해당 소유자에게 있습니다.
 
----
+[K-EXAONE](https://github.com/LG-AI-EXAONE/K-EXAONE), [EXAONE API Platform](https://docs.exaone.ai), [opencode](https://opencode.ai), [Codex 플러그인](https://github.com/openai/codex-plugin-cc)에는 각각 해당 라이선스와 이용 약관이 적용됩니다.
 
 ## English summary
 
-**ClaudeCODEXaone** bundles three things for Claude Code users:
+ClaudeCODEXaone adds two plugins to Claude Code.
 
-- **`/k-exaone`** — delegate a prompt to K-EXAONE 2.5 (`k-exaone_v2.5`), LG AI Research's model
-  served on the public [EXAONE API Platform](https://docs.exaone.ai) (524K context, strong Korean),
-  routed through the [opencode](https://opencode.ai) CLI.
-- **`/council`** — run Codex, K-EXAONE, and a cold-context Claude in parallel over N rounds, with
-  Claude moderating and the user steering between rounds. Output lands in one `final.md`.
-- **`korean-report`** — a skill that rewrites an English draft as a proper Korean report:
-  conclusion first, every number attached to its measurement conditions, English terms unpacked
-  except where they are the field's standard vocabulary. Ships with a worked before/after example
-  and a self-contained HTML template.
+- **`exaone-friendli`** provides `/k-exaone`. It sends a prompt and an optional file to LG AI Research’s K-EXAONE 2.5 through the opencode CLI and returns the response or error unchanged.
+- **`workflow`** provides `/council` and `korean-report`. By default, Codex and K-EXAONE review the same question independently. Claude summarizes their recommendations and disagreements, asks how to proceed, and saves the final synthesis in `final.md`. The report skill turns English drafts into Korean reports with the conclusion first and can produce a self-contained HTML file.
 
-Install: `claude plugin marketplace add https://github.com/kingsj0405/ClaudeCODEXaone.git`, then
-`claude plugin install exaone-friendli workflow`. You will need `npm i -g opencode-ai` and an
-`EXAONE_API_KEY` from [docs.exaone.ai](https://docs.exaone.ai). Opting in to usage-log analysis
-(My Profile > consent settings) raises the daily call limit; per-second and per-minute limits stay the same. To include Codex in `/council`, also install OpenAI's
-[codex-plugin-cc](https://github.com/openai/codex-plugin-cc) — it is not bundled here, and
-`/council` simply drops Codex from the roster if it is missing. See [설치](#설치) above.
+Follow the [installation instructions](#설치). For reports alone, install only `workflow`. To use K-EXAONE, install opencode, set `EXAONE_API_KEY` from the [EXAONE API Platform](https://docs.exaone.ai), and add the [provider configuration](#k-exaone-연결) to `~/.config/opencode/opencode.json`. Opting in to usage-log analysis for model training and service improvement raises only the daily request limit.
 
-Unofficial personal project; not affiliated with Anthropic, OpenAI, or LG AI Research.
+To include Codex, install [OpenAI’s plugin](https://github.com/openai/codex-plugin-cc) separately and sign in to the Codex CLI. If Codex is unavailable, `/council` continues with the remaining participants.
+
+This is an unofficial project with no affiliation with Anthropic, OpenAI, or LG AI Research.

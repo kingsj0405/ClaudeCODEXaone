@@ -9,19 +9,19 @@
   },
   "plugins": [
     {
-      "name": "exaone-friendli",
+      "name": "exaone-api",
       "description": "Call K-EXAONE 2.5 (LG AI Research, EXAONE API Platform) from Claude Code via the opencode CLI: /k-exaone.",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "author": {
         "name": "kingsj0405",
         "email": "kingsj0405@gmail.com"
       },
-      "source": "./plugins/exaone-friendli"
+      "source": "./plugins/exaone-api"
     },
     {
       "name": "workflow",
       "description": "Multi-model workflows: /council (round-based deliberation across Claude, Codex, and K-EXAONE) and the korean-report writing skill.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "author": {
         "name": "kingsj0405",
         "email": "kingsj0405@gmail.com"

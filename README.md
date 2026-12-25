@@ -1,10 +1,6 @@
 # ClaudeCODEXaone (클코덱사원)
 
-> **2026-11-13 갱신:** FriendliAI Serverless 경로(2026-08-28 종료)를 걷어 내고, LG AI Research의
-> 공개 EXAONE API Platform에서 제공하는 **K-EXAONE 2.5**(`k-exaone_v2.5`)로 바꿨습니다.
-> 이미 설치했다면 플러그인을 업데이트하고 [키 발급과 provider 설정](#4-exaone-api-키-발급--opencode-provider-설정)을 새로 합치세요.
-
-Claude Code 안에서 **Claude · Codex · K-EXAONE** 세 모델을 함께 쓰기 위한 플러그인 묶음.
+Claude Code 안에서 **Claude · Codex · K-EXAONE (EXAONE API)** 세 모델을 함께 쓰기 위한 플러그인 묶음.
 
 - `/k-exaone` — K-EXAONE 2.5(LG AI Research, EXAONE API Platform)에게 물어본다
 - `/council` — 여러 모델을 라운드 단위로 돌리고 Claude가 사회를 본다
@@ -75,9 +71,12 @@ npm install -g opencode-ai
 
 ```bash
 claude plugin marketplace add https://github.com/kingsj0405/ClaudeCODEXaone.git
-claude plugin install exaone-friendli
+claude plugin install exaone-api
 claude plugin install workflow
 ```
+
+> 이전 버전(`0.2.x`)의 `exaone-friendli` 플러그인을 쓰고 있었다면 아래 명령으로 교체한다:
+> `claude plugin uninstall exaone-friendli && claude plugin install exaone-api`
 
 ### 3. Codex 플러그인 (선택)
 
@@ -140,8 +139,7 @@ opencode는 **글로벌 설정**(`~/.config/opencode/opencode.json`)만 참조�
 }
 ```
 
-> 예전 `friendli` provider 블록은 지워도 된다. 플러그인 이름 `exaone-friendli`는 설치 경로가
-> 바뀌지 않도록 그대로 두었다.
+> 이전에 쓰던 구 provider 블록이 남아 있다면 지우고 위 `exaone` 블록만 남기면 된다.
 
 ### 플러그인 설치가 막힐 때
 
@@ -188,7 +186,7 @@ roster 키는 세 가지다.
 | 키 | 누구 | 필요한 것 |
 |---|---|---|
 | `codex` | Codex | [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) 별도 설치 ([설치 3단계](#3-codex-플러그인-선택)) |
-| `kexaone` | K-EXAONE 2.5 | 이 저장소의 `exaone-friendli` 플러그인 + `EXAONE_API_KEY` |
+| `kexaone` | K-EXAONE 2.5 | 이 저장소의 `exaone-api` 플러그인 + `EXAONE_API_KEY` |
 | `claude-self` | Claude (빈 컨텍스트) | 없음 |
 
 `claude-self`는 이 대화를 못 본 Claude 서브에이전트라 사회자가 이미 받아들인 전제를 되묻는
@@ -250,7 +248,7 @@ ClaudeCODEXaone/
 ├── opencode.json.template          # EXAONE API provider 설정 견본
 ├── install.sh                      # 플러그인 시스템을 못 쓸 때
 └── plugins/
-    ├── exaone-friendli/            # /k-exaone
+    ├── exaone-api/                 # /k-exaone (EXAONE API Platform)
     │   ├── agents/k-exaone.md
     │   ├── commands/k-exaone.md
     │   └── scripts/opencode_run.sh
@@ -263,7 +261,7 @@ ClaudeCODEXaone/
 
 | 증상 | 원인 | 해결 |
 |------|------|------|
-| `Unknown command` | 플러그인 미설치 | `claude plugin install exaone-friendli workflow` |
+| `Unknown command` | 플러그인 미설치 | `claude plugin install exaone-api workflow` |
 | `opencode CLI not found` | opencode 미설치 | `npm install -g opencode-ai` |
 | `Model not found` | 글로벌 opencode 설정에 provider 미등록 | `~/.config/opencode/opencode.json` 확인 (프로젝트 로컬 파일은 안 읽힘) |
 | 401 Unauthorized | `EXAONE_API_KEY`가 비었거나 만료됨 | opencode를 띄운 셸에서 `echo $EXAONE_API_KEY` 확인, 키 재발급 |
@@ -297,7 +295,7 @@ Apache-2.0. 이 저장소가 호출하는 모델과 서비스에는 각자의 �
   and a self-contained HTML template.
 
 Install: `claude plugin marketplace add https://github.com/kingsj0405/ClaudeCODEXaone.git`, then
-`claude plugin install exaone-friendli workflow`. You will need `npm i -g opencode-ai` and an
+`claude plugin install exaone-api workflow`. You will need `npm i -g opencode-ai` and an
 `EXAONE_API_KEY` from [docs.exaone.ai](https://docs.exaone.ai). Opting in to usage-log analysis
 (My Profile > consent settings) raises the daily call limit; per-second and per-minute limits stay the same. To include Codex in `/council`, also install OpenAI's
 [codex-plugin-cc](https://github.com/openai/codex-plugin-cc) — it is not bundled here, and

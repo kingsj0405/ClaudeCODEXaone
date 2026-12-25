@@ -22,7 +22,7 @@ echo ""
 
 mkdir -p "$DEST"/{agents,commands,scripts,skills}
 
-for plugin in exaone-friendli workflow; do
+for plugin in exaone-api workflow; do
   src="$ROOT/plugins/$plugin"
   [[ -d "$src" ]] || continue
 
@@ -59,10 +59,12 @@ done
 # ~/.claude/agents/ have no namespace, so the prefix would fail to resolve. Strip it.
 for f in "$DEST"/agents/*.md "$DEST"/commands/*.md; do
   [[ -f "$f" ]] || continue
-  if grep -q 'exaone-friendli:' "$f"; then
-    sed -i '' 's|exaone-friendli:||g' "$f" 2>/dev/null || sed -i 's|exaone-friendli:||g' "$f"
-    echo "  patched $(basename "$f"): stripped 'exaone-friendli:' namespace"
-  fi
+  for ns in "exaone-api:" "exaone-friendli:"; do
+    if grep -q "$ns" "$f"; then
+      sed -i '' "s|${ns}||g" "$f" 2>/dev/null || sed -i "s|${ns}||g" "$f"
+      echo "  patched $(basename "$f"): stripped '${ns}' namespace"
+    fi
+  done
 done
 
 # Agents reference ${CLAUDE_PLUGIN_ROOT}, which only exists under the plugin runtime.

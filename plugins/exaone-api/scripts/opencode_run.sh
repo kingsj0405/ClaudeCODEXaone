@@ -36,8 +36,17 @@ if ! command -v "$OPENCODE_BIN" >/dev/null 2>&1; then
   exit 127
 fi
 
-# The template reads the key from the environment; say how to get one instead of a bare 401.
+# Ensure global opencode config exists and EXAONE_API_KEY is exported before hitting a bare 401.
 cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+if ! compgen -G "$cfg_dir/opencode.json*" >/dev/null 2>&1; then
+  cat >&2 <<'EOF'
+Error: global opencode config not found at ~/.config/opencode/opencode.json.
+Copy opencode.json.template from ClaudeCODEXaone to ~/.config/opencode/opencode.json
+and set EXAONE_API_KEY (https://docs.exaone.ai).
+EOF
+  exit 3
+fi
+
 if [[ -z "${EXAONE_API_KEY:-}" ]] \
    && grep -qs '{env:EXAONE_API_KEY}' "$cfg_dir"/opencode.json*; then
   cat >&2 <<'EOF'
